@@ -1,0 +1,6 @@
+{
+  "name": "NutriSnap",
+  "description": "Multimodal meal logging and nutrition tracker using food photos, text, and voice narration with structured macro and fiber breakdowns and personalized daily goal advice.",
+  "requestFramePermissions": ["microphone", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

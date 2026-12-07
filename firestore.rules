@@ -1,0 +1,311 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isNonNegNumber(val, maxVal) {
+      return (val is int || val is float) && val >= 0 && val <= maxVal;
+    }
+
+    function isBoundedNumber(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    function isValidGoalType(val) {
+      return val is string && val.size() <= 32 &&
+        (val == 'Fat Loss' || val == 'Muscle Gain' || val == 'Maintenance' || val == 'Recomposition');
+    }
+
+    function isValidMealSlot(val) {
+      return val is string && val.size() <= 16 &&
+        (val == 'Breakfast' || val == 'Lunch' || val == 'Snack' || val == 'Dinner');
+    }
+
+    function userProfileExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'user_id', 'display_name', 'email', 'photo_url', 'timezone', 'created_at', 'updated_at'
+        ])
+        && data.keys().hasOnly([
+          'user_id', 'display_name', 'email', 'photo_url', 'timezone', 'created_at', 'updated_at'
+        ])
+        && data.user_id is string && data.user_id == request.auth.uid && data.user_id == userId
+        && data.display_name is string && data.display_name.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.photo_url is string && data.photo_url.size() <= 1024
+        && data.timezone is string && data.timezone.size() >= 2 && data.timezone.size() <= 64
+        && data.timezone.matches('^[A-Za-z0-9_\\/\\+\\-]+$')
+        && data.created_at is timestamp
+        && data.updated_at is timestamp;
+    }
+
+    function isValidUserGoals(data, userId) {
+      return data.keys().hasAll([
+          'user_id', 'goal_type', 'calories', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'created_at', 'updated_at'
+        ])
+        && data.keys().hasOnly([
+          'user_id', 'goal_type', 'calories', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'created_at', 'updated_at'
+        ])
+        && data.user_id is string && data.user_id == request.auth.uid && data.user_id == userId
+        && isValidGoalType(data.goal_type)
+        && isBoundedNumber(data.calories, 800, 8000)
+        && isBoundedNumber(data.protein_g, 20, 500)
+        && isBoundedNumber(data.carbs_g, 0, 900)
+        && isBoundedNumber(data.fat_g, 10, 300)
+        && isBoundedNumber(data.fiber_g, 5, 120)
+        && data.created_at is timestamp
+        && data.updated_at is timestamp;
+    }
+
+    function isValidMealLog(data, userId) {
+      return data.keys().hasAll([
+          'user_id', 'local_date', 'logged_at_label', 'meal_slot', 'meal_items',
+          'narration_text', 'image_url', 'audio_url', 'has_voice_note',
+          'confidence_score', 'model_assumptions', 'is_user_verified',
+          'calories', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g',
+          'created_at', 'updated_at'
+        ])
+        && data.keys().hasOnly([
+          'user_id', 'local_date', 'logged_at_label', 'meal_slot', 'meal_items',
+          'narration_text', 'image_url', 'audio_url', 'has_voice_note',
+          'confidence_score', 'model_assumptions', 'is_user_verified',
+          'calories', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g',
+          'created_at', 'updated_at'
+        ])
+        && data.user_id is string && data.user_id == request.auth.uid && data.user_id == userId
+        && isValidDateString(data.local_date)
+        && data.logged_at_label is string && data.logged_at_label.size() >= 1 && data.logged_at_label.size() <= 32
+        && isValidMealSlot(data.meal_slot)
+        && data.meal_items is list && data.meal_items.size() >= 1 && data.meal_items.size() <= 25
+        && data.meal_items[0] is map
+        && data.narration_text is string && data.narration_text.size() <= 2000
+        && data.image_url is string && data.image_url.size() <= 1024
+        && data.audio_url is string && data.audio_url.size() <= 1024
+        && data.has_voice_note is bool
+        && isBoundedNumber(data.confidence_score, 0, 1)
+        && data.model_assumptions is string && data.model_assumptions.size() <= 1000
+        && data.is_user_verified is bool
+        && isNonNegNumber(data.calories, 15000)
+        && isNonNegNumber(data.protein_g, 1000)
+        && isNonNegNumber(data.carbs_g, 2000)
+        && isNonNegNumber(data.fat_g, 1000)
+        && isNonNegNumber(data.fiber_g, 300)
+        && data.created_at is timestamp
+        && data.updated_at is timestamp;
+    }
+
+    function isValidDailySummary(data, userId, summaryDate) {
+      return data.keys().hasAll([
+          'user_id', 'summary_date', 'goal_type', 'meals_fingerprint',
+          'adherence_status', 'adherence_summary', 'highlights', 'gaps_to_close',
+          'next_meal_suggestions', 'disclaimer',
+          'consumed_calories', 'consumed_protein_g', 'consumed_carbs_g',
+          'consumed_fat_g', 'consumed_fiber_g', 'created_at', 'updated_at'
+        ])
+        && data.keys().hasOnly([
+          'user_id', 'summary_date', 'goal_type', 'meals_fingerprint',
+          'adherence_status', 'adherence_summary', 'highlights', 'gaps_to_close',
+          'next_meal_suggestions', 'disclaimer',
+          'consumed_calories', 'consumed_protein_g', 'consumed_carbs_g',
+          'consumed_fat_g', 'consumed_fiber_g', 'created_at', 'updated_at'
+        ])
+        && data.user_id is string && data.user_id == request.auth.uid && data.user_id == userId
+        && isValidDateString(data.summary_date) && data.summary_date == summaryDate
+        && isValidGoalType(data.goal_type)
+        && data.meals_fingerprint is string && data.meals_fingerprint.size() >= 1 && data.meals_fingerprint.size() <= 200
+        && data.adherence_status is string && data.adherence_status.size() >= 1 && data.adherence_status.size() <= 64
+        && data.adherence_summary is string && data.adherence_summary.size() >= 1 && data.adherence_summary.size() <= 2000
+        && data.highlights is list && data.highlights.size() <= 6
+        && (data.highlights.size() == 0 || data.highlights[0] is string)
+        && data.gaps_to_close is list && data.gaps_to_close.size() <= 6
+        && (data.gaps_to_close.size() == 0 || data.gaps_to_close[0] is string)
+        && data.next_meal_suggestions is list && data.next_meal_suggestions.size() <= 5
+        && (data.next_meal_suggestions.size() == 0 || data.next_meal_suggestions[0] is map)
+        && data.disclaimer is string && data.disclaimer.size() <= 400
+        && isNonNegNumber(data.consumed_calories, 30000)
+        && isNonNegNumber(data.consumed_protein_g, 2000)
+        && isNonNegNumber(data.consumed_carbs_g, 4000)
+        && isNonNegNumber(data.consumed_fat_g, 2000)
+        && isNonNegNumber(data.consumed_fiber_g, 600)
+        && data.created_at is timestamp
+        && data.updated_at is timestamp;
+    }
+
+    // --- Collection: /users/{userId} (PII Isolated to Owner) ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().created_at == request.time
+        && incoming().updated_at == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().user_id == existing().user_id
+        && incoming().created_at == existing().created_at
+        && incoming().updated_at == request.time
+        && (
+          // Action: Update profile / timezone settings
+          incoming().diff(existing()).affectedKeys().hasOnly(['display_name', 'email', 'photo_url', 'timezone', 'updated_at'])
+        );
+
+      allow delete: if false;
+
+      // --- Subcollection: /users/{userId}/user_goals/{goalId} ---
+      match /user_goals/{goalId} {
+        allow get: if isOwner(userId) && isValidId(userId) && goalId == 'active';
+        allow list: if false;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && goalId == 'active'
+          && isValidUserGoals(incoming(), userId)
+          && incoming().created_at == request.time
+          && incoming().updated_at == request.time
+          && userProfileExists(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && goalId == 'active'
+          && isValidUserGoals(incoming(), userId)
+          && incoming().user_id == existing().user_id
+          && incoming().created_at == existing().created_at
+          && incoming().updated_at == request.time
+          && userProfileExists(userId)
+          && (
+            // Action: Update nutrition targets
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'goal_type', 'calories', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'updated_at'
+            ])
+          );
+
+        allow delete: if false;
+      }
+
+      // --- Subcollection: /users/{userId}/meal_logs/{mealId} ---
+      match /meal_logs/{mealId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(mealId)
+          && (resource == null || existing().user_id == request.auth.uid);
+
+        allow list: if isOwner(userId) && isValidId(userId)
+          && existing().user_id == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(mealId)
+          && isValidMealLog(incoming(), userId)
+          && incoming().created_at == request.time
+          && incoming().updated_at == request.time
+          && userProfileExists(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(mealId)
+          && isValidMealLog(incoming(), userId)
+          && incoming().user_id == existing().user_id
+          && incoming().created_at == existing().created_at
+          && incoming().updated_at == request.time
+          && userProfileExists(userId)
+          && (
+            // Action: Edit meal items, slot, narration, or recalculated totals
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'local_date', 'meal_slot', 'meal_items', 'narration_text',
+              'is_user_verified', 'calories', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'updated_at'
+            ])
+          );
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(mealId)
+          && existing().user_id == request.auth.uid
+          && userProfileExists(userId);
+      }
+
+      // --- Subcollection: /users/{userId}/daily_summaries/{summaryDate} ---
+      match /daily_summaries/{summaryDate} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidDateString(summaryDate)
+          && (resource == null || existing().user_id == request.auth.uid);
+
+        allow list: if isOwner(userId) && isValidId(userId)
+          && existing().user_id == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidDateString(summaryDate)
+          && isValidDailySummary(incoming(), userId, summaryDate)
+          && incoming().created_at == request.time
+          && incoming().updated_at == request.time
+          && userProfileExists(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidDateString(summaryDate)
+          && isValidDailySummary(incoming(), userId, summaryDate)
+          && incoming().user_id == existing().user_id
+          && incoming().summary_date == existing().summary_date
+          && incoming().created_at == existing().created_at
+          && incoming().updated_at == request.time
+          && userProfileExists(userId)
+          && (
+            // Action: Regenerate daily adherence summary & advice
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'goal_type', 'meals_fingerprint', 'adherence_status', 'adherence_summary',
+              'highlights', 'gaps_to_close', 'next_meal_suggestions', 'disclaimer',
+              'consumed_calories', 'consumed_protein_g', 'consumed_carbs_g',
+              'consumed_fat_g', 'consumed_fiber_g', 'updated_at'
+            ])
+          );
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidDateString(summaryDate)
+          && existing().user_id == request.auth.uid
+          && userProfileExists(userId);
+      }
+    }
+  }
+}

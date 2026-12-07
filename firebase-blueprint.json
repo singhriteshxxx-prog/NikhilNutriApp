@@ -1,0 +1,375 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile and timezone preference for an authenticated NutriSnap user.",
+      "type": "object",
+      "properties": {
+        "user_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning this profile."
+        },
+        "display_name": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified account email (private PII)."
+        },
+        "photo_url": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1024,
+          "description": "Optional profile photo URL."
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_\\/\\+\\-]+$",
+          "description": "IANA timezone identifier (e.g., Asia/Kolkata)."
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": [
+        "user_id",
+        "display_name",
+        "email",
+        "photo_url",
+        "timezone",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "UserGoals": {
+      "title": "UserGoals",
+      "description": "Daily nutrition target settings for a single user.",
+      "type": "object",
+      "properties": {
+        "user_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning these nutrition goals."
+        },
+        "goal_type": {
+          "type": "string",
+          "enum": ["Fat Loss", "Muscle Gain", "Maintenance", "Recomposition"],
+          "description": "Primary nutrition objective."
+        },
+        "calories": {
+          "type": "number",
+          "description": "Daily kilocalorie target (800 to 8000)."
+        },
+        "protein_g": {
+          "type": "number",
+          "description": "Daily protein target in grams (20 to 500)."
+        },
+        "carbs_g": {
+          "type": "number",
+          "description": "Daily carbohydrate target in grams (0 to 900)."
+        },
+        "fat_g": {
+          "type": "number",
+          "description": "Daily fat target in grams (10 to 300)."
+        },
+        "fiber_g": {
+          "type": "number",
+          "description": "Daily dietary fiber target in grams (5 to 120)."
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when goal document was created."
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when goals were last modified."
+        }
+      },
+      "required": [
+        "user_id",
+        "goal_type",
+        "calories",
+        "protein_g",
+        "carbs_g",
+        "fat_g",
+        "fiber_g",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "MealLog": {
+      "title": "MealLog",
+      "description": "A logged meal with itemized nutrition breakdown, media URLs, and computed totals.",
+      "type": "object",
+      "properties": {
+        "user_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning this meal log."
+        },
+        "local_date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Local calendar date (YYYY-MM-DD) in the user's timezone."
+        },
+        "logged_at_label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Formatted local time label when the meal was logged."
+        },
+        "meal_slot": {
+          "type": "string",
+          "enum": ["Breakfast", "Lunch", "Snack", "Dinner"],
+          "description": "Meal slot classification."
+        },
+        "meal_items": {
+          "type": "array",
+          "description": "Bounded array (1 to 25 items) of itemized food components with weights and macros."
+        },
+        "narration_text": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 2000,
+          "description": "User-entered or dictated meal preparation notes."
+        },
+        "image_url": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1024,
+          "description": "Persistent URL to stored food photo thumbnail."
+        },
+        "audio_url": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1024,
+          "description": "Persistent URL to optional stored voice clip."
+        },
+        "has_voice_note": {
+          "type": "boolean",
+          "description": "Whether a voice note accompanied this meal capture."
+        },
+        "confidence_score": {
+          "type": "number",
+          "description": "Model confidence score between 0.0 and 1.0."
+        },
+        "model_assumptions": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000,
+          "description": "Brief assumptions recorded during Gemini nutrition parsing."
+        },
+        "is_user_verified": {
+          "type": "boolean",
+          "description": "Indicates the user confirmed or edited the parsed meal breakdown."
+        },
+        "calories": {
+          "type": "number",
+          "description": "Computed total meal calories."
+        },
+        "protein_g": {
+          "type": "number",
+          "description": "Computed total meal protein in grams."
+        },
+        "carbs_g": {
+          "type": "number",
+          "description": "Computed total meal carbohydrates in grams."
+        },
+        "fat_g": {
+          "type": "number",
+          "description": "Computed total meal fat in grams."
+        },
+        "fiber_g": {
+          "type": "number",
+          "description": "Computed total meal dietary fiber in grams."
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when meal log was created."
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when meal log was last edited."
+        }
+      },
+      "required": [
+        "user_id",
+        "local_date",
+        "logged_at_label",
+        "meal_slot",
+        "meal_items",
+        "narration_text",
+        "image_url",
+        "audio_url",
+        "has_voice_note",
+        "confidence_score",
+        "model_assumptions",
+        "is_user_verified",
+        "calories",
+        "protein_g",
+        "carbs_g",
+        "fat_g",
+        "fiber_g",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "DailySummary": {
+      "title": "DailySummary",
+      "description": "Saved daily adherence summary, next-meal suggestions, and snapshot totals per (user_id, summary_date).",
+      "type": "object",
+      "properties": {
+        "user_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning this daily summary."
+        },
+        "summary_date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Calendar date (YYYY-MM-DD) for this daily summary."
+        },
+        "goal_type": {
+          "type": "string",
+          "enum": ["Fat Loss", "Muscle Gain", "Maintenance", "Recomposition"],
+          "description": "Goal focus active when summary was generated."
+        },
+        "meals_fingerprint": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Deterministic fingerprint of the day's meal totals used to detect stale summaries."
+        },
+        "adherence_status": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Adherence label returned by Gemini."
+        },
+        "adherence_summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "Concise narrative summary of daily adherence."
+        },
+        "highlights": {
+          "type": "array",
+          "description": "Bounded array (0 to 6) of positive observations."
+        },
+        "gaps_to_close": {
+          "type": "array",
+          "description": "Bounded array (0 to 6) of remaining macro/fiber priorities."
+        },
+        "next_meal_suggestions": {
+          "type": "array",
+          "description": "Bounded array (0 to 5) of practical next-meal suggestion objects."
+        },
+        "disclaimer": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400,
+          "description": "Non-medical nutrition guidance disclaimer."
+        },
+        "consumed_calories": {
+          "type": "number",
+          "description": "Snapshot of total consumed calories."
+        },
+        "consumed_protein_g": {
+          "type": "number",
+          "description": "Snapshot of total consumed protein in grams."
+        },
+        "consumed_carbs_g": {
+          "type": "number",
+          "description": "Snapshot of total consumed carbohydrates in grams."
+        },
+        "consumed_fat_g": {
+          "type": "number",
+          "description": "Snapshot of total consumed fat in grams."
+        },
+        "consumed_fiber_g": {
+          "type": "number",
+          "description": "Snapshot of total consumed fiber in grams."
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when summary was first generated."
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when summary was last regenerated."
+        }
+      },
+      "required": [
+        "user_id",
+        "summary_date",
+        "goal_type",
+        "meals_fingerprint",
+        "adherence_status",
+        "adherence_summary",
+        "highlights",
+        "gaps_to_close",
+        "next_meal_suggestions",
+        "disclaimer",
+        "consumed_calories",
+        "consumed_protein_g",
+        "consumed_carbs_g",
+        "consumed_fat_g",
+        "consumed_fiber_g",
+        "created_at",
+        "updated_at"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private profile and timezone preference for each authenticated user."
+    },
+    "/users/{userId}/user_goals/{goalId}": {
+      "schema": { "$ref": "#/entities/UserGoals" },
+      "description": "Active daily nutrition targets for a user (document ID: 'active')."
+    },
+    "/users/{userId}/meal_logs/{mealId}": {
+      "schema": { "$ref": "#/entities/MealLog" },
+      "description": "Per-user meal logs indexed by local_date with itemized macros and media URLs."
+    },
+    "/users/{userId}/daily_summaries/{summaryDate}": {
+      "schema": { "$ref": "#/entities/DailySummary" },
+      "description": "Per-user saved daily adherence summary and advice keyed by YYYY-MM-DD."
+    }
+  }
+}
